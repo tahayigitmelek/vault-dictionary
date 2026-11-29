@@ -1,13 +1,28 @@
 .dict-highlight {
-	border-bottom: 2px dashed hsla(var(--interactive-accent-hsl), 0.4);
+	--dict-effective-color: var(--dict-highlight-color, var(--interactive-accent));
+	border-bottom: 2px dashed color-mix(in srgb, var(--dict-effective-color) 55%, transparent);
 	cursor: help;
-	transition: background-color 0.2s ease;
+	transition: background-color 0.2s ease, border-color 0.2s ease;
 	border-radius: 3px;
 	padding: 0 1px;
 }
 
+body[data-dict-highlight-style="solid"] .dict-highlight {
+	border-bottom-style: solid;
+}
+
+body[data-dict-highlight-style="background"] .dict-highlight {
+	border-bottom: none;
+	background-color: color-mix(in srgb, var(--dict-effective-color) 18%, transparent);
+}
+
+body[data-dict-highlight-style="both"] .dict-highlight {
+	border-bottom-style: solid;
+	background-color: color-mix(in srgb, var(--dict-effective-color) 15%, transparent);
+}
+
 .dict-highlight:hover {
-	background-color: var(--background-modifier-hover);
+	background-color: color-mix(in srgb, var(--dict-effective-color) 24%, transparent);
 }
 
 .dict-custom-tooltip {
@@ -21,6 +36,18 @@
 	max-width: 300px;
 	font-size: var(--font-ui-small);
 	color: var(--text-normal);
+}
+
+.dict-custom-block {
+	display: block;
+	border-top: none !important;
+	padding: 0 !important;
+	margin: 0 0 16px 0;
+}
+
+.dict-custom-block .setting-item-info,
+.dict-custom-block .setting-item-control {
+	display: none;
 }
 
 .dict-settings-root {
@@ -115,6 +142,7 @@
 	word-break: break-word;
 }
 
+.dict-prefs-card,
 .dict-add-card,
 .dict-browser {
 	background: var(--background-primary);

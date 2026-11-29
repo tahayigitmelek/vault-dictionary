@@ -1,53 +1,105 @@
 import { App, Component, MarkdownRenderer } from "obsidian";
+import { TooltipTriggerMode } from "./settings";
 
-export function showDictionaryTooltip(app: App, targetEl: HTMLElement, description: string) {
-    closeDictionaryTooltip();
+let activeComponent: Component | null = null;
+let activeCleanup: (() => void) | null = null;
+let activeTargetEl: HTMLElement | null = null;
 
-    const tooltip = createDiv();
-    tooltip.addClass('dict-custom-tooltip');
-    tooltip.id = 'dict-custom-tooltip-id';
+export function showDictionaryTooltip(
+	app: App,
+	targetEl: HTMLElement,
+	description: string,
+	mode: TooltipTriggerMode = 'click'
+) {
+	if (activeTargetEl === targetEl && activeDocument.getElementById('dict-custom-tooltip-id')) {
+		return;
+	}
 
-    const component = new Component();
-    void MarkdownRenderer.render(app, description, tooltip, '', component);
+	closeDictionaryTooltip();
 
-    activeDocument.body.appendChild(tooltip);
+	const tooltip = createDiv();
+	tooltip.addClass('dict-custom-tooltip');
+	tooltip.id = 'dict-custom-tooltip-id';
 
-    const targetRect = targetEl.getBoundingClientRect();
-    const tooltipRect = tooltip.getBoundingClientRect();
+	const component = new Component();
+	component.load();
+	activeComponent = component;
+	activeTargetEl = targetEl;
+	void MarkdownRenderer.render(app, description, tooltip, '', component);
 
-    let top = targetRect.bottom + 5;
-    let left = targetRect.left;
+	activeDocument.body.appendChild(tooltip);
 
-    if (left + tooltipRect.width > window.innerWidth) {
-        left = window.innerWidth - tooltipRect.width - 10;
-    }
+	const targetRect = targetEl.getBoundingClientRect();
+	const tooltipRect = tooltip.getBoundingClientRect();
 
-    if (top + tooltipRect.height > window.innerHeight) {
-        top = targetRect.top - tooltipRect.height - 5;
-    }
+	let top = targetRect.bottom + 5;
+	let left = targetRect.left;
 
-    tooltip.style.top = `${top}px`;
-    tooltip.style.left = `${left}px`;
-    tooltip.setCssStyles({ opacity: '1' });
+	if (left + tooltipRect.width > window.innerWidth) {
+		left = window.innerWidth - tooltipRect.width - 10;
+	}
+	left = Math.max(10, left);
 
-    const removeTooltip = (e: MouseEvent) => {
-        const toElement = e.relatedTarget as Node | null;
-        if (toElement && (targetEl.contains(toElement) || tooltip.contains(toElement))) {
-            return;
-        }
+	if (top + tooltipRect.height > window.innerHeight) {
+		top = targetRect.top - tooltipRect.height - 5;
+	}
+	top = Math.max(10, top);
 
-        closeDictionaryTooltip();
-        targetEl.removeEventListener('mouseout', removeTooltip);
-        tooltip.removeEventListener('mouseout', removeTooltip);
-    };
+	tooltip.style.top = `${top}px`;
+	tooltip.style.left = `${left}px`;
+	tooltip.setCssStyles({ opacity: '1' });
 
-    targetEl.addEventListener('mouseout', removeTooltip);
-    tooltip.addEventListener('mouseout', removeTooltip);
+	const onKeyDown = (e: KeyboardEvent) => {
+		if (e.key === 'Escape') {
+			closeDictionaryTooltip();
+		}
+	};
+
+	const onMouseOut = (e: MouseEvent) => {
+		const toElement = e.relatedTarget as Node | null;
+		if (toElement && (targetEl.contains(toElement) || tooltip.contains(toElement))) {
+			return;
+		}
+		closeDictionaryTooltip();
+	};
+
+	const onPointerDown = (e: PointerEvent) => {
+		const clicked = e.target as Node | null;
+		if (clicked && (targetEl.contains(clicked) || tooltip.contains(clicked))) {
+			return;
+		}
+		closeDictionaryTooltip();
+	};
+
+	activeDocument.addEventListener('keydown', onKeyDown);
+	if (mode === 'hover') {
+		targetEl.addEventListener('mouseout', onMouseOut);
+		tooltip.addEventListener('mouseout', onMouseOut);
+	} else {
+		activeDocument.addEventListener('pointerdown', onPointerDown, true);
+	}
+
+	activeCleanup = () => {
+		activeDocument.removeEventListener('keydown', onKeyDown);
+		targetEl.removeEventListener('mouseout', onMouseOut);
+		tooltip.removeEventListener('mouseout', onMouseOut);
+		activeDocument.removeEventListener('pointerdown', onPointerDown, true);
+	};
 }
 
 export function closeDictionaryTooltip() {
-    const existing = activeDocument.getElementById('dict-custom-tooltip-id');
-    if (existing) {
-        existing.remove();
-    }
+	if (activeCleanup) {
+		activeCleanup();
+		activeCleanup = null;
+	}
+	if (activeComponent) {
+		activeComponent.unload();
+		activeComponent = null;
+	}
+	activeTargetEl = null;
+
+	const existing = activeDocument.getElementById('dict-custom-tooltip-id');
+	if (existing) {
+		existing.remove();
+	}
 }

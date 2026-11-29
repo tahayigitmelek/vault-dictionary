@@ -1,8 +1,8 @@
 {
 	"id": "vault-dictionary",
 	"name": "Vault Dictionary",
-	"version": "1.0.4",
-	"minAppVersion": "1.11.4",
+	"version": "1.0.5",
+	"minAppVersion": "1.13.0",
 	"description": "Automatically highlight and display definitions for specific words throughout your notes.",
 	"author": "Taha Yigit Melek",
 	"authorUrl": "https://github.com/tahayigitmelek",

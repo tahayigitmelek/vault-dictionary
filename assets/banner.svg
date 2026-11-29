@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 220" width="900" height="220" role="img" aria-label="Vault Dictionary Banner">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#13111c"/>
+      <stop offset="55%" stop-color="#1e1930"/>
+      <stop offset="100%" stop-color="#2a1f45"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a78bfa"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="22%" cy="50%" r="45%">
+      <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="900" height="220" rx="16" fill="url(#bgGrad)"/>
+  <rect width="900" height="220" rx="16" fill="url(#glow)"/>
+  <rect x="0.5" y="0.5" width="899" height="219" rx="15.5" fill="none" stroke="#3b3154" stroke-width="1"/>
+
+  <!-- Subtle grid dots -->
+  <g fill="#a78bfa" opacity="0.12">
+    <circle cx="760" cy="40" r="2"/><circle cx="790" cy="40" r="2"/><circle cx="820" cy="40" r="2"/><circle cx="850" cy="40" r="2"/>
+    <circle cx="760" cy="70" r="2"/><circle cx="790" cy="70" r="2"/><circle cx="820" cy="70" r="2"/><circle cx="850" cy="70" r="2"/>
+    <circle cx="760" cy="100" r="2"/><circle cx="790" cy="100" r="2"/><circle cx="820" cy="100" r="2"/><circle cx="850" cy="100" r="2"/>
+    <circle cx="760" cy="130" r="2"/><circle cx="790" cy="130" r="2"/><circle cx="820" cy="130" r="2"/><circle cx="850" cy="130" r="2"/>
+    <circle cx="760" cy="160" r="2"/><circle cx="790" cy="160" r="2"/><circle cx="820" cy="160" r="2"/><circle cx="850" cy="160" r="2"/>
+  </g>
+
+  <!-- Icon Container -->
+  <g transform="translate(64, 52)">
+    <rect x="0" y="0" width="116" height="116" rx="24" fill="#231c38" stroke="#4c3d75" stroke-width="1.5"/>
+    <!-- Book shape -->
+    <path d="M32 34 C32 29, 36 26, 41 26 L56 26 L56 84 L41 84 C36 84, 32 87, 32 90 Z" fill="url(#accentGrad)" opacity="0.9"/>
+    <path d="M84 34 C84 29, 80 26, 75 26 L60 26 L60 84 L75 84 C80 84, 84 87, 84 90 Z" fill="#c4b5fd" opacity="0.95"/>
+    <!-- Lines on right page -->
+    <line x1="65" y1="40" x2="78" y2="40" stroke="#231c38" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="65" y1="50" x2="76" y2="50" stroke="#231c38" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="65" y1="60" x2="78" y2="60" stroke="#7c3aed" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3"/>
+    <!-- Sparkle -->
+    <path d="M92 20 L94.5 26.5 L101 29 L94.5 31.5 L92 38 L89.5 31.5 L83 29 L89.5 26.5 Z" fill="#ddd6fe"/>
+  </g>
+
+  <!-- Title & Subtitle -->
+  <text x="210" y="96" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="40" font-weight="700" fill="#f5f3ff" letter-spacing="-0.5">Vault Dictionary</text>
+  <text x="210" y="132" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18" fill="#c4b5fd">Automatic term highlighting and interactive Markdown tooltips for Obsidian</text>
+
+  <!-- Feature Pills -->
+  <g transform="translate(210, 152)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500">
+    <rect x="0" y="0" width="112" height="28" rx="14" fill="#2d234a" stroke="#5b488c" stroke-width="1"/>
+    <text x="56" y="18.5" text-anchor="middle" fill="#e9d5ff">Live Preview</text>
+
+    <rect x="122" y="0" width="118" height="28" rx="14" fill="#2d234a" stroke="#5b488c" stroke-width="1"/>
+    <text x="181" y="18.5" text-anchor="middle" fill="#e9d5ff">Reading Mode</text>
+
+    <rect x="250" y="0" width="136" height="28" rx="14" fill="#2d234a" stroke="#5b488c" stroke-width="1"/>
+    <text x="318" y="18.5" text-anchor="middle" fill="#e9d5ff">Desktop &amp; Mobile</text>
+
+    <rect x="396" y="0" width="118" height="28" rx="14" fill="#2d234a" stroke="#5b488c" stroke-width="1"/>
+    <text x="455" y="18.5" text-anchor="middle" fill="#e9d5ff">JSON Storage</text>
+  </g>
+</svg>

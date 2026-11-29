@@ -1,4 +1,12 @@
-import { App, PluginSettingTab, Setting, setIcon, Notice } from "obsidian";
+import {
+	App,
+	PluginSettingTab,
+	Setting,
+	SettingDefinitionItem,
+	setIcon,
+	Notice,
+	normalizePath
+} from "obsidian";
 import DictionaryPlugin from "./main";
 
 export interface DictionaryEntry {
@@ -6,19 +14,63 @@ export interface DictionaryEntry {
 	description: string;
 }
 
+export type TooltipTriggerMode = 'click' | 'hover';
+export type HighlightStyleMode = 'dashed' | 'solid' | 'background' | 'both';
+
 export interface DictionaryPluginSettings {
 	dictionary: DictionaryEntry[];
+	triggerMode: TooltipTriggerMode;
+	excludedFolders: string[];
+	excludedTags: string[];
+	highlightStyle: HighlightStyleMode;
+	highlightColor: string;
 }
 
 export const DEFAULT_SETTINGS: DictionaryPluginSettings = {
-	dictionary: []
-}
+	dictionary: [],
+	triggerMode: 'click',
+	excludedFolders: [],
+	excludedTags: [],
+	highlightStyle: 'dashed',
+	highlightColor: ''
+};
 
 export function parseDictionaryWords(value: string): string[] {
 	return value
 		.split(/[,\n]/)
 		.map(word => word.trim())
 		.filter(word => word.length > 0);
+}
+
+export function normalizeTag(tag: string): string {
+	return tag.trim().replace(/^#/, '').toLowerCase();
+}
+
+export function findConflictingWords(
+	dictionary: DictionaryEntry[],
+	candidateWords: string[],
+	excludeEntry?: DictionaryEntry
+): string[] {
+	const existingWords = new Set<string>();
+	for (const entry of dictionary) {
+		if (excludeEntry && entry === excludeEntry) continue;
+		for (const word of entry.words) {
+			const lower = word.trim().toLowerCase();
+			if (lower.length > 0) existingWords.add(lower);
+		}
+	}
+
+	const conflicts: string[] = [];
+	const seenCandidates = new Set<string>();
+	for (const word of candidateWords) {
+		const lower = word.trim().toLowerCase();
+		if (!lower) continue;
+		if (existingWords.has(lower) || seenCandidates.has(lower)) {
+			conflicts.push(word);
+		}
+		seenCandidates.add(lower);
+	}
+	return conflicts;
 }
 
 export class DictionarySettingTab extends PluginSettingTab {
@@ -31,17 +83,154 @@ export class DictionarySettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
-	display(): void {
-		const { containerEl } = this;
+	getControlValue(key: string): unknown {
+		switch (key) {
+			case 'triggerMode':
+				return this.plugin.settings.triggerMode;
+			case 'highlightStyle':
+				return this.plugin.settings.highlightStyle;
+			case 'excludedFolders':
+				return this.plugin.settings.excludedFolders.join(', ');
+			case 'excludedTags':
+				return this.plugin.settings.excludedTags.join(', ');
+			default:
+				return undefined;
+		}
+	}
 
-		containerEl.empty();
-		containerEl.addClass('dict-settings-root');
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		switch (key) {
+			case 'triggerMode':
+				this.plugin.settings.triggerMode = value as TooltipTriggerMode;
+				await this.plugin.saveDictionaryData();
+				this.plugin.updateDictionaryMatch();
+				break;
+			case 'highlightStyle':
+				this.plugin.settings.highlightStyle = value as HighlightStyleMode;
+				await this.plugin.saveDictionaryData();
+				this.plugin.applyHighlightStyles();
+				break;
+			case 'excludedFolders':
+				this.plugin.settings.excludedFolders = parseDictionaryWords(typeof value === 'string' ? value : '')
+					.map(folder => normalizePath(folder));
+				await this.plugin.saveDictionaryData();
+				this.plugin.updateDictionaryMatch();
+				break;
+			case 'excludedTags':
+				this.plugin.settings.excludedTags = parseDictionaryWords(typeof value === 'string' ? value : '')
+					.map(tag => normalizeTag(tag))
+					.filter(tag => tag.length > 0);
+				await this.plugin.saveDictionaryData();
+				this.plugin.updateDictionaryMatch();
+				break;
+		}
+	}
 
+	getSettingDefinitions(): SettingDefinitionItem[] {
 		this.plugin.settings.dictionary.sort((a, b) => (a.words[0] || '').localeCompare(b.words[0] || ''));
 
-		this.renderHeader(containerEl);
-		this.renderAddForm(containerEl);
-		this.renderEntryBrowser(containerEl);
+		return [
+			{
+				name: 'Dictionary overview',
+				searchable: false,
+				render: (setting) => {
+					setting.settingEl.empty();
+					setting.settingEl.addClass('dict-custom-block');
+					this.renderHeader(setting.settingEl);
+				}
+			},
+			{
+				type: 'group',
+				heading: 'Behavior & appearance',
+				items: [
+					{
+						name: 'Tooltip trigger',
+						desc: 'Choose whether definitions open on click or when hovering over a highlighted word.',
+						control: {
+							type: 'dropdown',
+							key: 'triggerMode',
+							options: {
+								click: 'Click',
+								hover: 'Hover'
+							}
+						}
+					},
+					{
+						name: 'Highlight style',
+						desc: 'Customize how dictionary words are visually marked in your notes.',
+						control: {
+							type: 'dropdown',
+							key: 'highlightStyle',
+							options: {
+								dashed: 'Dashed underline',
+								solid: 'Solid underline',
+								background: 'Background highlight',
+								both: 'Underline & background'
+							}
+						}
+					},
+					{
+						name: 'Highlight color',
+						desc: 'Pick a custom highlight color or reset to use your Obsidian theme accent color.',
+						render: (setting) => {
+							setting.addColorPicker(picker => picker
+								.setValue(this.plugin.settings.highlightColor || '#7c3aed')
+								.onChange(async (value) => {
+									this.plugin.settings.highlightColor = value;
+									await this.plugin.saveDictionaryData();
+									this.plugin.applyHighlightStyles();
+								}));
+
+							setting.addExtraButton(btn => btn
+								.setIcon('rotate-ccw')
+								.setTooltip('Reset to theme accent color')
+								.onClick(async () => {
+									this.plugin.settings.highlightColor = '';
+									await this.plugin.saveDictionaryData();
+									this.plugin.applyHighlightStyles();
+									this.update();
+								}));
+						}
+					},
+					{
+						name: 'Excluded folders',
+						desc: 'Comma- or newline-separated folder paths to skip.',
+						control: {
+							type: 'textarea',
+							key: 'excludedFolders',
+							placeholder: 'Example: templates, archive'
+						}
+					},
+					{
+						name: 'Excluded frontmatter tags',
+						desc: 'Comma- or newline-separated frontmatter tags to skip.',
+						control: {
+							type: 'textarea',
+							key: 'excludedTags',
+							placeholder: 'Example: private, draft'
+						}
+					}
+				]
+			},
+			{
+				name: 'Quick add',
+				searchable: false,
+				render: (setting) => {
+					setting.settingEl.empty();
+					setting.settingEl.addClass('dict-custom-block');
+					this.renderAddForm(setting.settingEl);
+				}
+			},
+			{
+				name: 'Dictionary entries',
+				searchable: false,
+				render: (setting) => {
+					setting.settingEl.empty();
+					setting.settingEl.addClass('dict-custom-block');
+					this.renderEntryBrowser(setting.settingEl);
+				}
+			}
+		];
 	}
 
 	renderHeader(containerEl: HTMLElement) {
@@ -49,7 +238,7 @@ export class DictionarySettingTab extends PluginSettingTab {
 		const titleGroup = header.createDiv({ cls: 'dict-settings-title-group' });
 		new Setting(titleGroup)
 			.setName('Dictionary')
-			.setDesc('Manage highlighted terms and definitions.')
+			.setDesc('Manage highlighted terms, appearance, and exclusions.')
 			.setHeading();
 
 		const stats = header.createDiv({ cls: 'dict-settings-stats' });
@@ -75,6 +264,12 @@ export class DictionarySettingTab extends PluginSettingTab {
 				return;
 			}
 
+			const conflicts = findConflictingWords(this.plugin.settings.dictionary, words);
+			if (conflicts.length > 0) {
+				new Notice(`Duplicate word(s) found: ${conflicts.join(', ')}. Please edit the existing entry instead.`);
+				return;
+			}
+
 			this.plugin.settings.dictionary.unshift({
 				words,
 				description
@@ -82,7 +277,7 @@ export class DictionarySettingTab extends PluginSettingTab {
 			await this.plugin.saveDictionaryData();
 			this.plugin.updateDictionaryMatch();
 			new Notice(`Added dictionary entry for ${words[0]}`);
-			this.display();
+			this.update();
 		};
 
 		const formContainer = containerEl.createDiv({ cls: 'dict-add-card' });
@@ -173,6 +368,12 @@ export class DictionarySettingTab extends PluginSettingTab {
 				const words = parseDictionaryWords((e.target as HTMLTextAreaElement).value);
 				if (words.length === 0) {
 					new Notice("Entry needs at least one word.");
+					inputWords.value = entry.words.join(', ');
+					return;
+				}
+				const conflicts = findConflictingWords(this.plugin.settings.dictionary, words, entry);
+				if (conflicts.length > 0) {
+					new Notice(`Duplicate word(s) found: ${conflicts.join(', ')}. Reverted changes.`);
 					inputWords.value = entry.words.join(', ');
 					return;
 				}

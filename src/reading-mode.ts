@@ -1,68 +1,88 @@
 import { App } from "obsidian";
 import { DictionaryMatcher } from "./dictionary-match";
 import { showDictionaryTooltip } from "./tooltip";
+import { DictionaryPluginSettings } from "./settings";
+import { isFileExcluded } from "./exclusion";
 
-export function dictionaryReadingModeProcessor(app: App, element: HTMLElement, matcher: DictionaryMatcher) {
-    const walker = activeDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT, null);
-    const nodesToProcess: Text[] = [];
+export function dictionaryReadingModeProcessor(
+	app: App,
+	element: HTMLElement,
+	matcher: DictionaryMatcher,
+	sourcePath: string,
+	settings: DictionaryPluginSettings
+) {
+	if (isFileExcluded(app, sourcePath, settings)) {
+		return;
+	}
 
-    let node;
-    while ((node = walker.nextNode())) {
-        const parent = node.parentElement;
-        if (parent) {
-            const tag = parent.tagName.toLowerCase();
-            if (tag === 'code' || tag === 'a' || parent.hasClass('dict-highlight')) {
-                continue;
-            }
-        }
-        if (node.nodeValue && node.nodeValue.trim().length > 0) {
-            nodesToProcess.push(node as Text);
-        }
-    }
+	const walker = activeDocument.createTreeWalker(element, NodeFilter.SHOW_TEXT, null);
+	const nodesToProcess: Text[] = [];
 
-    for (const textNode of nodesToProcess) {
-        const text = textNode.nodeValue || '';
-        const matches = matcher.getMatches(text);
+	let node;
+	while ((node = walker.nextNode())) {
+		const parent = node.parentElement;
+		if (parent) {
+			const tag = parent.tagName.toLowerCase();
+			if (tag === 'code' || tag === 'a' || parent.hasClass('dict-highlight')) {
+				continue;
+			}
+		}
+		if (node.nodeValue && node.nodeValue.trim().length > 0) {
+			nodesToProcess.push(node as Text);
+		}
+	}
 
-        if (matches.length === 0) continue;
+	const triggerMode = settings.triggerMode;
 
-        matches.sort((a, b) => a.start - b.start);
+	for (const textNode of nodesToProcess) {
+		const text = textNode.nodeValue || '';
+		const matches = matcher.getMatches(text);
 
-        const parent = textNode.parentNode;
-        if (!parent || !textNode.parentNode) continue;
+		if (matches.length === 0) continue;
 
-        try {
-            const fragment = createFragment();
-            let lastIndex = 0;
+		matches.sort((a, b) => a.start - b.start);
 
-            for (const match of matches) {
-                if (match.start > lastIndex) {
-                    fragment.appendChild(activeDocument.createTextNode(text.substring(lastIndex, match.start)));
-                }
+		const parent = textNode.parentNode;
+		if (!parent || !textNode.parentNode) continue;
 
-                const matchedWord = text.substring(match.start, match.end);
-                const span = createSpan();
-                span.addClass('dict-highlight');
-                span.setText(matchedWord);
+		try {
+			const fragment = createFragment();
+			let lastIndex = 0;
 
-                const description = match.description;
-                span.addEventListener('click', () => {
-                    showDictionaryTooltip(app, span, description);
-                });
+			for (const match of matches) {
+				if (match.start > lastIndex) {
+					fragment.appendChild(activeDocument.createTextNode(text.substring(lastIndex, match.start)));
+				}
 
-                fragment.appendChild(span);
-                lastIndex = match.end;
-            }
+				const matchedWord = text.substring(match.start, match.end);
+				const span = createSpan();
+				span.addClass('dict-highlight');
+				span.setText(matchedWord);
 
-            if (lastIndex < text.length) {
-                fragment.appendChild(activeDocument.createTextNode(text.substring(lastIndex)));
-            }
+				const description = match.description;
+				if (triggerMode === 'hover') {
+					span.addEventListener('mouseenter', () => {
+						showDictionaryTooltip(app, span, description, 'hover');
+					});
+				} else {
+					span.addEventListener('click', () => {
+						showDictionaryTooltip(app, span, description, 'click');
+					});
+				}
 
-            if (textNode.parentNode) {
-                textNode.parentNode.replaceChild(fragment, textNode);
-            }
-        } catch (e) {
-            console.debug('vault-dictionary: Skipped DOM update due to concurrent modification', e);
-        }
-    }
+				fragment.appendChild(span);
+				lastIndex = match.end;
+			}
+
+			if (lastIndex < text.length) {
+				fragment.appendChild(activeDocument.createTextNode(text.substring(lastIndex)));
+			}
+
+			if (textNode.parentNode) {
+				textNode.parentNode.replaceChild(fragment, textNode);
+			}
+		} catch (e) {
+			console.debug('vault-dictionary: Skipped DOM update due to concurrent modification', e);
+		}
+	}
 }

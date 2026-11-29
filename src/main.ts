@@ -1,9 +1,10 @@
 import { App, Editor, MarkdownView, Modal, Notice, Plugin, normalizePath, setIcon } from 'obsidian';
 import { EditorView } from '@codemirror/view';
-import { DEFAULT_SETTINGS, DictionaryPluginSettings, DictionarySettingTab, DictionaryEntry, parseDictionaryWords } from "./settings";
+import { DEFAULT_SETTINGS, DictionaryPluginSettings, DictionarySettingTab, DictionaryEntry, parseDictionaryWords, findConflictingWords } from "./settings";
 import { DictionaryMatcher } from "./dictionary-match";
 import { dictionaryReadingModeProcessor } from "./reading-mode";
 import { buildDictionaryLivePreview, dictionaryUpdateEffect } from "./live-preview";
+import { closeDictionaryTooltip } from "./tooltip";
 export default class DictionaryPlugin extends Plugin {
 	settings: DictionaryPluginSettings;
 	matcher: DictionaryMatcher;
@@ -27,12 +28,13 @@ export default class DictionaryPlugin extends Plugin {
 		);
 
 		this.updateDictionaryMatch();
+		this.applyHighlightStyles();
 
-		this.registerMarkdownPostProcessor((element, _context) => {
-			dictionaryReadingModeProcessor(this.app, element, this.matcher);
+		this.registerMarkdownPostProcessor((element, context) => {
+			dictionaryReadingModeProcessor(this.app, element, this.matcher, context.sourcePath, this.settings);
 		});
 
-		this.registerEditorExtension(buildDictionaryLivePreview(this.app, this.matcher));
+		this.registerEditorExtension(buildDictionaryLivePreview(this.app, this.matcher, () => this.settings));
 
 		this.addCommand({
 			id: 'refresh-dictionary',
@@ -64,6 +66,24 @@ export default class DictionaryPlugin extends Plugin {
 	}
 
 	onunload() {
+		closeDictionaryTooltip();
+		const body = activeDocument.body;
+		if (body) {
+			delete body.dataset.dictHighlightStyle;
+			body.style.removeProperty('--dict-highlight-color');
+		}
+	}
+
+	applyHighlightStyles() {
+		const body = activeDocument.body;
+		if (!body) return;
+
+		body.dataset.dictHighlightStyle = this.settings.highlightStyle || 'dashed';
+		if (this.settings.highlightColor) {
+			body.style.setProperty('--dict-highlight-color', this.settings.highlightColor);
+		} else {
+			body.style.removeProperty('--dict-highlight-color');
+		}
 	}
 
 	async loadSettings() {
@@ -200,6 +220,12 @@ class AddWordModal extends Modal {
 
 			if (wordList.length === 0 || !description) {
 				new Notice("Words and description cannot be empty.");
+				return;
+			}
+
+			const conflicts = findConflictingWords(this.plugin.settings.dictionary, wordList);
+			if (conflicts.length > 0) {
+				new Notice(`Duplicate word(s) found: ${conflicts.join(', ')}. Please edit the existing entry in Settings.`);
 				return;
 			}
 
