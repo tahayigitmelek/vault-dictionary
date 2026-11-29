@@ -1,59 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 310" width="860" height="310" role="img" aria-label="Vault Dictionary Preview">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 245" width="820" height="245" role="img" aria-label="Vault Dictionary Preview">
   <defs>
     <filter id="tooltipShadow" x="-10%" y="-10%" width="130%" height="140%">
-      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#000000" flood-opacity="0.35"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="6" flood-color="#000000" flood-opacity="0.35"/>
     </filter>
   </defs>
 
   <!-- Obsidian Window -->
-  <rect x="10" y="10" width="840" height="290" rx="10" fill="#1e1e1e" stroke="#363636" stroke-width="1.5"/>
+  <rect x="8" y="8" width="804" height="229" rx="10" fill="#1e1e1e" stroke="#363636" stroke-width="1.5"/>
 
   <!-- Titlebar -->
-  <path d="M10 20 C10 14.5 14.5 10 20 10 L840 10 C845.5 10 850 14.5 850 20 L850 44 L10 44 Z" fill="#262626"/>
-  <line x1="10" y1="44" x2="850" y2="44" stroke="#363636" stroke-width="1"/>
-  <circle cx="32" cy="27" r="5.5" fill="#ff5f56"/>
-  <circle cx="50" cy="27" r="5.5" fill="#ffbd2e"/>
-  <circle cx="68" cy="27" r="5.5" fill="#27c93f"/>
-  <text x="430" y="31" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12.5" fill="#999999">Architecture Notes.md</text>
+  <path d="M8 18 C8 12.5 12.5 8 18 8 L802 8 C807.5 8 812 12.5 812 18 L812 42 L8 42 Z" fill="#262626"/>
+  <line x1="8" y1="42" x2="812" y2="42" stroke="#363636" stroke-width="1"/>
+  <circle cx="30" cy="25" r="5" fill="#ff5f56"/>
+  <circle cx="48" cy="25" r="5" fill="#ffbd2e"/>
+  <circle cx="66" cy="25" r="5" fill="#27c93f"/>
+  <text x="410" y="29" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12.5" fill="#999999">Architecture Notes.md</text>
 
-  <!-- Note Heading -->
-  <text x="48" y="84" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="21" font-weight="700" fill="#dadada">Backend Service Overview</text>
-
-  <!-- Note Paragraph (single text with tspan so words never overlap) -->
-  <text x="48" y="122" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="15">
-    <tspan fill="#e2d9f3" font-weight="600">Spring Boot</tspan>
-    <tspan fill="#c8c8c8"> powers our microservices, while </tspan>
+  <!-- Note Paragraph -->
+  <text x="44" y="92" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="15.5">
+    <tspan fill="#dadada">Spring Boot</tspan>
+    <tspan fill="#c8c8c8"> is used for our backend services, while </tspan>
     <tspan fill="#a78bfa">[[Database Schema]]</tspan>
-    <tspan fill="#c8c8c8"> and </tspan>
-    <tspan fill="#a5b4fc" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="13.5">`inline code`</tspan>
-    <tspan fill="#c8c8c8"> are skipped.</tspan>
+    <tspan fill="#c8c8c8"> is linked.</tspan>
   </text>
 
-  <!-- Highlight underline & subtle hover background matching .dict-highlight -->
-  <rect x="46" y="105" width="90" height="22" rx="3" fill="#7c3aed" fill-opacity="0.16"/>
-  <line x1="48" y1="127" x2="134" y2="127" stroke="#8b5cf6" stroke-width="2" stroke-dasharray="4 3"/>
+  <!-- .dict-highlight (hover background + dashed underline) -->
+  <rect x="42" y="75" width="90" height="22" rx="3" fill="#7c3aed" fill-opacity="0.16"/>
+  <line x1="44" y1="97" x2="130" y2="97" stroke="#8b5cf6" stroke-width="2" stroke-dasharray="4 3"/>
 
-  <!-- Cursor icon -->
-  <g transform="translate(126, 122)">
-    <path d="M0 0 L0 14 L3.8 11 L6.8 16.5 L9 15.2 L6 9.8 L10.5 9.8 Z" fill="#ffffff" stroke="#111111" stroke-width="1"/>
-  </g>
-
-  <!-- Floating Tooltip matching .dict-custom-tooltip -->
-  <g transform="translate(48, 144)" filter="url(#tooltipShadow)">
-    <rect x="0" y="0" width="310" height="118" rx="4" fill="#1e1e1e" stroke="#3c3c3c" stroke-width="1"/>
-    <text x="16" y="28" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13.5" font-weight="700" fill="#e2d9f3">Spring Boot</text>
-    <text x="16" y="52" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#cccccc">An open-source Java framework used to</text>
-    <text x="16" y="70" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#cccccc">build production-grade microservices.</text>
-    <line x1="16" y1="84" x2="294" y2="84" stroke="#303030" stroke-width="1"/>
-    <text x="16" y="103" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" fill="#888888">Rendered with Obsidian MarkdownRenderer</text>
-  </g>
-
-  <!-- Clean Right-side Legend -->
-  <g transform="translate(420, 152)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12.5" fill="#999999">
-    <rect x="0" y="0" width="382" height="102" rx="6" fill="#242424" stroke="#333333" stroke-width="1"/>
-    <text x="18" y="26" font-weight="600" fill="#dadada">Customizable Highlighting</text>
-    <text x="18" y="50" fill="#aaaaaa">• Styles: Dashed, Solid, Background, or Both</text>
-    <text x="18" y="70" fill="#aaaaaa">• Trigger: Click or Hover over any term</text>
-    <text x="18" y="90" fill="#aaaaaa">• Exclusions: Wikilinks, code, folders &amp; tags</text>
+  <!-- .dict-custom-tooltip (description only, exact match to tooltip.ts & styles.css) -->
+  <g transform="translate(44, 108)" filter="url(#tooltipShadow)">
+    <rect x="0" y="0" width="300" height="72" rx="4" fill="#1e1e1e" stroke="#363636" stroke-width="1"/>
+    <text x="15" y="29" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#dadada">An open-source Java framework used to</text>
+    <text x="15" y="49" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#dadada">build production-grade microservices.</text>
   </g>
 </svg>
