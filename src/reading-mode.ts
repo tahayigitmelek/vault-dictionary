@@ -1,15 +1,18 @@
 import { App } from "obsidian";
 import { DictionaryMatcher } from "./dictionary-match";
 import { showDictionaryTooltip } from "./tooltip";
-import { DictionaryPluginSettings } from "./settings";
+import { DictionaryEntry, DictionaryPluginSettings, effectiveTriggerMode, highlightClasses, highlightColorStyle } from "./settings";
 import { isFileExcluded } from "./exclusion";
+
+const SKIP_INSIDE = 'code, pre, a, .math, .frontmatter, .dict-highlight';
 
 export function dictionaryReadingModeProcessor(
 	app: App,
 	element: HTMLElement,
 	matcher: DictionaryMatcher,
 	sourcePath: string,
-	settings: DictionaryPluginSettings
+	settings: DictionaryPluginSettings,
+	onEdit?: (entry: DictionaryEntry) => void
 ) {
 	if (isFileExcluded(app, sourcePath, settings)) {
 		return;
@@ -20,19 +23,16 @@ export function dictionaryReadingModeProcessor(
 
 	let node;
 	while ((node = walker.nextNode())) {
-		const parent = node.parentElement;
-		if (parent) {
-			const tag = parent.tagName.toLowerCase();
-			if (tag === 'code' || tag === 'a' || parent.hasClass('dict-highlight')) {
-				continue;
-			}
+		// skip text anywhere inside code (syntax-highlighted blocks nest spans in <code>), links, math and earlier highlights
+		if (node.parentElement?.closest(SKIP_INSIDE)) {
+			continue;
 		}
 		if (node.nodeValue && node.nodeValue.trim().length > 0) {
 			nodesToProcess.push(node as Text);
 		}
 	}
 
-	const triggerMode = settings.triggerMode;
+	const triggerMode = effectiveTriggerMode(settings);
 
 	for (const textNode of nodesToProcess) {
 		const text = textNode.nodeValue || '';
@@ -56,19 +56,14 @@ export function dictionaryReadingModeProcessor(
 
 				const matchedWord = text.substring(match.start, match.end);
 				const span = createSpan();
-				span.addClass('dict-highlight');
+				span.className = highlightClasses(settings);
+				const colorStyle = highlightColorStyle(settings);
+				if (colorStyle) span.setAttribute('style', colorStyle);
 				span.setText(matchedWord);
 
-				const description = match.description;
-				if (triggerMode === 'hover') {
-					span.addEventListener('mouseenter', () => {
-						showDictionaryTooltip(app, span, description, 'hover');
-					});
-				} else {
-					span.addEventListener('click', () => {
-						showDictionaryTooltip(app, span, description, 'click');
-					});
-				}
+				const entry = match.entry;
+				const open = () => showDictionaryTooltip(app, span, entry, { mode: triggerMode, onEdit, sourcePath });
+				span.addEventListener(triggerMode === 'hover' ? 'mouseenter' : 'click', open);
 
 				fragment.appendChild(span);
 				lastIndex = match.end;

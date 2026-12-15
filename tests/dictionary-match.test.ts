@@ -119,4 +119,74 @@ describe("DictionaryMatcher Unicode & Word Boundaries", () => {
 		assert.deepEqual(matches.map(m => m.word), ["u\u0308berweisen"]);
 		assert.equal(input.slice(matches[0]!.start, matches[0]!.end), "u\u0308berweisen");
 	});
+
+	it("matches Turkish dotted and dotless i in every case", () => {
+		const matcher = new DictionaryMatcher();
+		matcher.buildRegex([
+			{ words: ["İstanbul"], description: "City" },
+			{ words: ["ışık"], description: "Light" },
+			{ words: ["iletişim"], description: "Communication" }
+		]);
+
+		const input = "İstanbul, ISTANBUL ve istanbul. Işık, IŞIK, ışık. İLETİŞİM ve İletişim.";
+		const matches = matcher.getMatches(input);
+
+		assert.deepEqual(
+			matches.map(m => m.word),
+			["İstanbul", "ISTANBUL", "istanbul", "Işık", "IŞIK", "ışık", "İLETİŞİM", "İletişim"]
+		);
+		for (const m of matches) {
+			assert.equal(input.slice(m.start, m.end), m.word);
+		}
+	});
+
+	it("keeps Turkish words that differ only by the dot apart", () => {
+		const matcher = new DictionaryMatcher();
+		matcher.buildRegex([
+			{ words: ["kır"], description: "Countryside" }
+		]);
+
+		// "kir" (dirt) is a different word from "kır" (countryside)
+		const matches = matcher.getMatches("kir değil, kır evi; KIR yolu.");
+
+		assert.deepEqual(matches.map(m => m.word), ["kır", "KIR"]);
+	});
+
+	it("still matches English words written in capitals", () => {
+		const matcher = new DictionaryMatcher();
+		matcher.buildRegex([
+			{ words: ["api"], description: "Interface" },
+			{ words: ["LINK"], description: "Connection" }
+		]);
+
+		const matches = matcher.getMatches("The API uses a link, an Api and a Link.");
+
+		assert.deepEqual(matches.map(m => m.word), ["API", "link", "Api", "Link"]);
+	});
+
+	it("finds terms separated by a single character and at the very start", () => {
+		const matcher = new DictionaryMatcher();
+		matcher.buildRegex([{ words: ["API", "ağ"], description: "x" }]);
+
+		const input = "API,API API-ağ (ağ)\nAPI";
+		assert.deepEqual(
+			matcher.getMatches(input).map(m => [m.start, m.word]),
+			[[0, "API"], [4, "API"], [8, "API"], [12, "ağ"], [16, "ağ"], [20, "API"]]
+		);
+	});
+
+	it("returns the dictionary entry for each match and looks words up", () => {
+		const spring = { words: ["Spring", "Spring Boot"], description: "Framework" };
+		const city = { words: ["İstanbul"], description: "City" };
+		const matcher = new DictionaryMatcher();
+		matcher.buildRegex([spring, city]);
+
+		const matches = matcher.getMatches("spring boot in ISTANBUL");
+		assert.equal(matches[0]!.entry, spring);
+		assert.equal(matches[1]!.entry, city);
+
+		assert.equal(matcher.lookup("SPRING BOOT"), spring);
+		assert.equal(matcher.lookup(" istanbul "), city);
+		assert.equal(matcher.lookup("Summer"), undefined);
+	});
 });

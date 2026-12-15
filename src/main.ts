@@ -1,6 +1,7 @@
-import { App, Editor, MarkdownView, Modal, Notice, Plugin, normalizePath, setIcon } from 'obsidian';
+import { Editor, MarkdownView, Notice, Plugin, debounce, normalizePath } from 'obsidian';
 import { EditorView } from '@codemirror/view';
-import { DEFAULT_SETTINGS, DictionaryPluginSettings, DictionarySettingTab, DictionaryEntry, parseDictionaryWords, findConflictingWords } from "./settings";
+import { DEFAULT_SETTINGS, DictionaryPluginSettings, DictionarySettingTab, DictionaryEntry } from "./settings";
+import { EntryModal } from "./entry-modal";
 import { DictionaryMatcher } from "./dictionary-match";
 import { dictionaryReadingModeProcessor } from "./reading-mode";
 import { buildDictionaryLivePreview, dictionaryUpdateEffect } from "./live-preview";
@@ -8,7 +9,9 @@ import { closeDictionaryTooltip } from "./tooltip";
 export default class DictionaryPlugin extends Plugin {
 	settings: DictionaryPluginSettings;
 	matcher: DictionaryMatcher;
-	private isSaving: boolean = false;
+	private settingTab?: DictionarySettingTab;
+	/** Modification time of the dictionary file as we last read or wrote it. */
+	private dictionaryMtime = 0;
 
 	async onload() {
 		await this.loadSettings();
@@ -17,24 +20,19 @@ export default class DictionaryPlugin extends Plugin {
 
 		await this.loadDictionaryData();
 
-		this.registerEvent(
-			this.app.vault.on('modify', async (file) => {
-				const configFilePath = normalizePath(`${this.app.vault.configDir}/vault-dictionary.json`);
-				if (file.path === configFilePath && !this.isSaving) {
-					await this.loadDictionaryData();
-					this.updateDictionaryMatch();
-				}
-			})
-		);
+		// The dictionary lives in the config folder, which Obsidian does not watch for us.
+		// Check its modification time when Obsidian gets focus back (edited in another app)
+		// and every 30 seconds (synced from another device). Only the file's stats are read.
+		this.registerDomEvent(window, 'focus', () => void this.reloadIfChangedOutside());
+		this.registerInterval(window.setInterval(() => void this.reloadIfChangedOutside(), 30_000));
 
 		this.updateDictionaryMatch();
-		this.applyHighlightStyles();
 
 		this.registerMarkdownPostProcessor((element, context) => {
-			dictionaryReadingModeProcessor(this.app, element, this.matcher, context.sourcePath, this.settings);
+			dictionaryReadingModeProcessor(this.app, element, this.matcher, context.sourcePath, this.settings, this.editEntry);
 		});
 
-		this.registerEditorExtension(buildDictionaryLivePreview(this.app, this.matcher, () => this.settings));
+		this.registerEditorExtension(buildDictionaryLivePreview(this.app, this.matcher, () => this.settings, this.editEntry));
 
 		this.addCommand({
 			id: 'refresh-dictionary',
@@ -46,44 +44,64 @@ export default class DictionaryPlugin extends Plugin {
 			}
 		});
 
+		this.addCommand({
+			id: 'add-selection',
+			name: 'Add selection to dictionary',
+			icon: 'book-plus',
+			editorCheckCallback: (checking, editor) => {
+				const text = this.wordForEditor(editor);
+				if (!text) return false;
+				if (!checking) this.addOrEdit(text);
+				return true;
+			}
+		});
+
+		// right-click in the editor: add the selection, or edit it when it is already a term
 		this.registerEvent(
-			this.app.workspace.on("editor-menu", (menu, editor, _view) => {
-				const selection = editor.getSelection();
-				if (selection && selection.trim().length > 0) {
-					menu.addItem((item) => {
-						item
-							.setTitle("Add to dictionary")
-							.setIcon("book-plus")
-							.onClick(() => {
-								new AddWordModal(this.app, this, selection.trim()).open();
-							});
-					});
-				}
+			this.app.workspace.on("editor-menu", (menu, editor) => {
+				const selection = editor.getSelection().trim();
+				if (!selection) return;
+				const existing = this.matcher.lookup(selection);
+				menu.addItem((item) => item
+					.setTitle(existing ? "Edit dictionary entry" : "Add to dictionary")
+					.setIcon(existing ? "pencil" : "book-plus")
+					.onClick(() => this.addOrEdit(selection)));
 			})
 		);
 
-		this.addSettingTab(new DictionarySettingTab(this.app, this));
+		this.settingTab = new DictionarySettingTab(this.app, this);
+		this.addSettingTab(this.settingTab);
+	}
+
+	/** Open the edit modal for an entry (used by the definition card). */
+	editEntry = (entry: DictionaryEntry) => {
+		new EntryModal(this.app, this, { entry }).open();
+	};
+
+	/** Edit the entry `text` belongs to, or start a new entry with it. */
+	addOrEdit(text: string) {
+		const entry = this.matcher.lookup(text);
+		new EntryModal(this.app, this, entry ? { entry } : { initialWords: text }).open();
+	}
+
+	/** The selected text, or else the word at the cursor. */
+	private wordForEditor(editor: Editor): string {
+		const selection = editor.getSelection().trim();
+		if (selection) return selection;
+		const range = editor.wordAt(editor.getCursor());
+		return range ? editor.getRange(range.from, range.to).trim() : '';
 	}
 
 	onunload() {
 		closeDictionaryTooltip();
-		const body = activeDocument.body;
-		if (body) {
-			delete body.dataset.dictHighlightStyle;
-			body.style.removeProperty('--dict-highlight-color');
-		}
 	}
 
-	applyHighlightStyles() {
-		const body = activeDocument.body;
-		if (!body) return;
+	/** Redraw the highlights in every open note: style and color are part of each highlighted word. */
+	applyHighlightStyles = debounce(() => this.updateDictionaryMatch(), 120, true);
 
-		body.dataset.dictHighlightStyle = this.settings.highlightStyle || 'dashed';
-		if (this.settings.highlightColor) {
-			body.style.setProperty('--dict-highlight-color', this.settings.highlightColor);
-		} else {
-			body.style.removeProperty('--dict-highlight-color');
-		}
+	/** Save the options only; the dictionary file is left untouched. */
+	async saveOptions() {
+		await this.saveData({ ...this.settings, dictionary: [] });
 	}
 
 	async loadSettings() {
@@ -93,6 +111,23 @@ export default class DictionaryPlugin extends Plugin {
 
 	async saveSettings() {
 		await this.saveData(this.settings);
+	}
+
+	private dictionaryPath() {
+		return normalizePath(`${this.app.vault.configDir}/vault-dictionary.json`);
+	}
+
+	private async readDictionaryMtime(): Promise<number> {
+		const stat = await this.app.vault.adapter.stat(this.dictionaryPath());
+		return stat?.mtime ?? 0;
+	}
+
+	/** Reload the dictionary if its file was changed by something other than this plugin. */
+	async reloadIfChangedOutside() {
+		const mtime = await this.readDictionaryMtime();
+		if (mtime === 0 || mtime === this.dictionaryMtime) return;
+		await this.loadDictionaryData();
+		this.updateDictionaryMatch();
 	}
 
 	async loadDictionaryData() {
@@ -130,23 +165,22 @@ export default class DictionaryPlugin extends Plugin {
 		} else {
 			await this.app.vault.adapter.write(filePath, JSON.stringify(this.settings.dictionary || [], null, 2));
 		}
+		this.dictionaryMtime = await this.readDictionaryMtime();
 	}
 
 	async saveDictionaryData() {
-		this.isSaving = true;
-		const filePath = normalizePath(`${this.app.vault.configDir}/vault-dictionary.json`);
-		await this.app.vault.adapter.write(filePath, JSON.stringify(this.settings.dictionary, null, 2));
+		await this.app.vault.adapter.write(this.dictionaryPath(), JSON.stringify(this.settings.dictionary, null, 2));
+		this.dictionaryMtime = await this.readDictionaryMtime(); // our own write is not an outside change
 
 		const settingsCopy = { ...this.settings, dictionary: [] };
 		await this.saveData(settingsCopy);
-
-		activeWindow.setTimeout(() => {
-			this.isSaving = false;
-		}, 500);
 	}
 
 	updateDictionaryMatch() {
 		this.matcher.buildRegex(this.settings.dictionary);
+		// The settings list is built once and stored, so rebuild it after any change:
+		// entries added from the editor, edited from a card, or changed outside.
+		this.settingTab?.update();
 
 		this.app.workspace.getLeavesOfType("markdown").forEach((leaf) => {
 			const view = leaf.view as MarkdownView;
@@ -167,102 +201,5 @@ export default class DictionaryPlugin extends Plugin {
 				}
 			}
 		});
-	}
-}
-
-class AddWordModal extends Modal {
-	plugin: DictionaryPlugin;
-	initialWord: string;
-
-	words: string;
-	description: string;
-
-	constructor(app: App, plugin: DictionaryPlugin, initialWord: string) {
-		super(app);
-		this.plugin = plugin;
-		this.initialWord = initialWord;
-		this.words = initialWord;
-		this.description = '';
-	}
-
-	onOpen() {
-		const { contentEl } = this;
-		contentEl.empty();
-		contentEl.addClass('dict-add-modal');
-
-		const header = contentEl.createDiv({ cls: 'dict-modal-header' });
-		header.createEl("h2", { text: "Add dictionary entry" });
-		header.createEl("p", { text: "Save the selected text as a highlighted term." });
-
-		const form = contentEl.createDiv({ cls: 'dict-modal-form' });
-
-		const wordsField = form.createDiv({ cls: 'dict-field' });
-		wordsField.createEl('label', { text: 'Words / aliases' });
-		const wordsInput = wordsField.createEl('textarea', { cls: 'dict-input dict-modal-input' });
-		wordsInput.value = this.words;
-		wordsInput.placeholder = 'Spring, spring boot';
-		wordsInput.oninput = (event: Event) => {
-			this.words = (event.target as HTMLTextAreaElement).value;
-		};
-
-		const descField = form.createDiv({ cls: 'dict-field' });
-		descField.createEl('label', { text: 'Definition' });
-		const descInput = descField.createEl('textarea', { cls: 'dict-input dict-modal-textarea' });
-		descInput.value = this.description;
-		descInput.placeholder = 'Meaning of the word...';
-		descInput.oninput = (event: Event) => {
-			this.description = (event.target as HTMLTextAreaElement).value;
-		};
-
-		const saveEntry = async () => {
-			const wordList = parseDictionaryWords(this.words);
-			const description = this.description.trim();
-
-			if (wordList.length === 0 || !description) {
-				new Notice("Words and description cannot be empty.");
-				return;
-			}
-
-			const conflicts = findConflictingWords(this.plugin.settings.dictionary, wordList);
-			if (conflicts.length > 0) {
-				new Notice(`Duplicate word(s) found: ${conflicts.join(', ')}. Please edit the existing entry in Settings.`);
-				return;
-			}
-
-			this.plugin.settings.dictionary.unshift({
-				words: wordList,
-				description
-			});
-
-			await this.plugin.saveDictionaryData();
-			this.plugin.updateDictionaryMatch();
-
-			new Notice(`Added dictionary entry for ${wordList[0]}`);
-			this.close();
-		};
-
-		[wordsInput, descInput].forEach(input => {
-			input.addEventListener('keydown', (event: KeyboardEvent) => {
-				if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-					event.preventDefault();
-					void saveEntry();
-				}
-			});
-		});
-
-		const actions = contentEl.createDiv({ cls: 'dict-modal-actions' });
-		const saveButton = actions.createEl('button', { cls: 'mod-cta' });
-		setIcon(saveButton, 'check');
-		saveButton.appendText(' Save');
-		saveButton.onclick = () => {
-			void saveEntry();
-		};
-
-		window.setTimeout(() => descInput.focus(), 50);
-	}
-
-	onClose() {
-		const { contentEl } = this;
-		contentEl.empty();
 	}
 }
