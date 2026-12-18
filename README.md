@@ -2,13 +2,6 @@
 
 **Automatically highlight defined words across your Obsidian vault and read their Markdown definitions in a compact card, without manual wikilinks.**
 
-[![Version](https://img.shields.io/badge/version-1.1.0-7c3aed?style=for-the-badge)](manifest.json)
-[![Obsidian](https://img.shields.io/badge/Obsidian-1.13.0%2B-8b5cf6?style=for-the-badge&logo=obsidian&logoColor=white)](https://obsidian.md)
-[![Platform](https://img.shields.io/badge/Platform-Desktop%20%26%20Mobile-4c3d75?style=for-the-badge)](#installation)
-[![License: MIT](https://img.shields.io/badge/License-MIT-3b3154?style=for-the-badge)](LICENSE)
-
----
-
 ## Preview
 
 Defined words are marked as you write. Click one to see its definition, aliases and an edit button. Links, code and math are left alone.
